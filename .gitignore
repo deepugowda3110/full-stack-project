@@ -1,1 +1,7 @@
 node_modules
+# Backend ignores
+backend/node_modules/
+backend/.env
+
+# General ignores
+.DS_Store

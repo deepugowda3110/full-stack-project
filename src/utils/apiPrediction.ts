@@ -1,7 +1,7 @@
-import { StudentPerformance, PredictionResult } from '../types';
+import { StudentPerformance, PredictionResult } from "../types";
 
 // Backend API configuration
-const API_BASE_URL = 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 export interface BackendPredictionRequest {
   attendance: number;
@@ -16,7 +16,7 @@ export interface BackendPredictionRequest {
 export interface BackendPredictionResponse {
   predicted_score: number;
   grade: string;
-  risk_level: 'Low' | 'Medium' | 'High';
+  risk_level: "Low" | "Medium" | "High";
   confidence_score: number;
   recommendations: string[];
   strengths: string[];
@@ -24,30 +24,33 @@ export interface BackendPredictionResponse {
   model_used: string;
 }
 
+const headers = {
+  "Content-Type": "application/json",
+};
+
 /**
- * Check if backend ML API is available
+ * Check backend availability
  */
 export const checkBackendAvailability = async (): Promise<boolean> => {
   try {
     const response = await fetch(`${API_BASE_URL}/api/health`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      method: "GET",
+      headers,
     });
-    
+
     if (!response.ok) return false;
-    
+
     const data = await response.json();
-    return data.status === 'healthy' && data.model_loaded === true;
+
+    return data.status === "healthy" && data.model_loaded === true;
   } catch (error) {
-    console.log('Backend API not available, using local prediction');
+    console.log("Backend API not available");
     return false;
   }
 };
 
 /**
- * Get prediction from backend ML API
+ * Get prediction from backend
  */
 export const getPredictionFromBackend = async (
   performance: StudentPerformance
@@ -60,14 +63,13 @@ export const getPredictionFromBackend = async (
       midterm_score: performance.midtermScore,
       previous_result: performance.previousResult,
       study_hours_per_day: performance.studyHoursPerDay,
-      extracurricular_activities: performance.extracurricularActivities,
+      extracurricular_activities:
+        performance.extracurricularActivities,
     };
 
     const response = await fetch(`${API_BASE_URL}/api/predict`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      method: "POST",
+      headers,
       body: JSON.stringify(requestData),
     });
 
@@ -75,78 +77,106 @@ export const getPredictionFromBackend = async (
       throw new Error(`Backend API error: ${response.status}`);
     }
 
-    const data: BackendPredictionResponse = await response.json();
+    const data: BackendPredictionResponse =
+      await response.json();
 
-    // Convert backend response to our frontend format
     return {
       predictedScore: data.predicted_score,
       grade: data.grade,
       riskLevel: data.risk_level,
       recommendations: data.recommendations,
       strengths: data.strengths,
-      areasOfImprovement: data.areas_of_improvement,
+      areasOfImprovement:
+        data.areas_of_improvement,
       confidenceScore: data.confidence_score,
     };
   } catch (error) {
-    console.error('Error getting prediction from backend:', error);
+    console.error("Prediction error:", error);
     return null;
   }
 };
 
 /**
- * Get model information from backend
+ * Get model info
  */
 export const getModelInfo = async (): Promise<any | null> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/model-info`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
+    const response = await fetch(
+      `${API_BASE_URL}/api/model-info`,
+      {
+        method: "GET",
+        headers,
+      }
+    );
 
     if (!response.ok) return null;
 
     return await response.json();
   } catch (error) {
-    console.error('Error getting model info:', error);
+    console.error("Model info error:", error);
     return null;
   }
 };
 
 /**
- * Bulk prediction for multiple students (Teacher use case)
+ * Bulk prediction
  */
 export const getBulkPredictions = async (
   students: StudentPerformance[]
 ): Promise<BackendPredictionResponse[] | null> => {
   try {
     const requestData = {
-      students: students.map(s => ({
+      students: students.map((s) => ({
         attendance: s.attendance,
         assignment_score: s.assignmentScore,
         quiz_score: s.quizScore,
         midterm_score: s.midtermScore,
         previous_result: s.previousResult,
         study_hours_per_day: s.studyHoursPerDay,
-        extracurricular_activities: s.extracurricularActivities,
+        extracurricular_activities:
+          s.extracurricularActivities,
       })),
     };
 
-    const response = await fetch(`${API_BASE_URL}/api/bulk-predict`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(requestData),
-    });
+    const response = await fetch(
+      `${API_BASE_URL}/api/bulk-predict`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify(requestData),
+      }
+    );
 
     if (!response.ok) return null;
 
     const data = await response.json();
+
     return data.predictions;
   } catch (error) {
-    console.error('Error getting bulk predictions:', error);
+    console.error("Bulk prediction error:", error);
+    return null;
+  }
+};
+
+/**
+ * ✅ NEW CODE ADDED
+ * Get prediction history from MongoDB
+ */
+export const getPredictionHistory = async (): Promise<any | null> => {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/history`,
+      {
+        method: "GET",
+        headers,
+      }
+    );
+
+    if (!response.ok) return null;
+
+    return await response.json();
+  } catch (error) {
+    console.error("History fetch error:", error);
     return null;
   }
 };
